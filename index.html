@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S.</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#060a10;
+    --bg2:#0b1620;
+    --panel:#0d1a24;
+    --cyan:#4ee1f2;
+    --cyan-dim:#1f6b7a;
+    --cyan-glow:rgba(78,225,242,0.35);
+    --amber:#ffb454;
+    --text:#dff6fb;
+    --muted:#5f7480;
+    --line:#163040;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:
+      radial-gradient(ellipse at 50% 0%, #0d1e28 0%, var(--bg) 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    overflow:hidden;
+  }
+  #app{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    max-width:560px;
+    margin:0 auto;
+    position:relative;
+  }
+
+  /* ---- Header ---- */
+  header{
+    padding:18px 20px 12px;
+    text-align:center;
+    position:relative;
+    flex-shrink:0;
+  }
+  header h1{
+    font-family:'Orbitron',sans-serif;
+    font-weight:700;
+    font-size:20px;
+    letter-spacing:8px;
+    margin:0;
+    color:var(--cyan);
+    text-shadow:0 0 12px var(--cyan-glow);
+  }
+  header .sub{
+    font-size:11px;
+    letter-spacing:3px;
+    color:var(--muted);
+    margin-top:4px;
+    text-transform:uppercase;
+  }
+  header::after{
+    content:"";
+    display:block;
+    height:1px;
+    margin-top:14px;
+    background:linear-gradient(90deg, transparent, var(--cyan-dim), transparent);
+  }
+  #menubtn{
+    position:absolute;
+    top:16px; left:18px;
+    width:30px;height:30px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition:.15s;
+  }
+  #menubtn svg{ width:15px;height:15px; }
+  #menubtn:hover{ color:var(--cyan); border-color:var(--cyan-dim); }
+
+  /* ---- Reactor core ---- */
+  #core-wrap{
+    flex-shrink:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:22px 0 14px;
+    position:relative;
+  }
+  #core{
+    width:126px;height:126px;
+    border-radius:50%;
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #core .ring{
+    position:absolute;
+    border-radius:50%;
+    border:1px solid var(--cyan-dim);
+  }
+  #core .ring1{ inset:0; }
+  #core .ring2{ inset:14px; border-style:dashed; opacity:.7; }
+  #core .ring3{ inset:28px; }
+  #core .spinner{
+    position:absolute; inset:-8px;
+    border-radius:50%;
+    border:1.5px solid transparent;
+    border-top-color:var(--cyan);
+    border-right-color:var(--cyan);
+    animation:spin 3.5s linear infinite;
+  }
+  #core .spinner2{
+    position:absolute; inset:6px;
+    border-radius:50%;
+    border:1px solid transparent;
+    border-bottom-color:var(--cyan-dim);
+    animation:spin 5s linear infinite reverse;
+  }
+  #core .center{
+    width:46px;height:46px;
+    border-radius:50%;
+    background:radial-gradient(circle, #bff6ff 0%, var(--cyan) 45%, var(--cyan-dim) 100%);
+    box-shadow:0 0 20px 6px var(--cyan-glow);
+    animation:pulse 2.6s ease-in-out infinite;
+    z-index:2;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{
+    0%,100%{ transform:scale(1); box-shadow:0 0 20px 6px var(--cyan-glow); }
+    50%{ transform:scale(1.08); box-shadow:0 0 28px 10px var(--cyan-glow); }
+  }
+
+  /* state variants */
+  #core.listening .center{ background:radial-gradient(circle,#fff2d9 0%, var(--amber) 45%, #7a4e1a 100%); box-shadow:0 0 24px 8px rgba(255,180,84,0.45); animation:pulse 0.9s ease-in-out infinite; }
+  #core.listening .spinner{ animation-duration:1.2s; border-top-color:var(--amber); border-right-color:var(--amber); }
+  #core.thinking .spinner{ animation-duration:0.8s; }
+  #core.thinking .spinner2{ animation-duration:1.4s; }
+  #core.speaking .center{ animation:pulse 0.5s ease-in-out infinite; }
+
+  #status-label{
+    position:absolute;
+    bottom:-2px;
+    font-size:10px;
+    letter-spacing:2px;
+    color:var(--muted);
+    text-transform:uppercase;
+    width:100%;
+    text-align:center;
+  }
+
+  /* ---- Chat log ---- */
+  #log{
+    flex:1;
+    overflow-y:auto;
+    padding:6px 20px 10px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  #log::-webkit-scrollbar{ width:5px; }
+  #log::-webkit-scrollbar-thumb{ background:var(--cyan-dim); border-radius:3px; }
+
+  .msg{
+    max-width:88%;
+    padding:10px 14px;
+    border-radius:2px;
+    font-size:15px;
+    line-height:1.45;
+    position:relative;
+    border-left:2px solid var(--cyan-dim);
+    background:linear-gradient(90deg, rgba(78,225,242,0.06), transparent);
+    animation:fadein .35s ease;
+  }
+  @keyframes fadein{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+  .msg.user{
+    align-self:flex-end;
+    border-left:none;
+    border-right:2px solid var(--muted);
+    background:linear-gradient(270deg, rgba(95,116,128,0.12), transparent);
+    text-align:right;
+  }
+  .msg .tag{
+    display:block;
+    font-family:'Orbitron',sans-serif;
+    font-size:9px;
+    letter-spacing:2px;
+    color:var(--cyan);
+    margin-bottom:4px;
+    text-transform:uppercase;
+  }
+  .msg.user .tag{ color:var(--muted); }
+  .msg .body{ color:var(--text); }
+
+  .typing{
+    display:flex; gap:5px; padding:4px 0;
+  }
+  .typing span{
+    width:5px;height:5px;border-radius:50%;
+    background:var(--cyan);
+    animation:blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){ animation-delay:.2s; }
+  .typing span:nth-child(3){ animation-delay:.4s; }
+  @keyframes blink{ 0%,80%,100%{opacity:.2;} 40%{opacity:1;} }
+
+  /* ---- Input bar ---- */
+  #inputbar{
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px 16px 18px;
+    border-top:1px solid var(--line);
+    background:linear-gradient(0deg, var(--bg2), transparent);
+  }
+  #textinput{
+    flex:1;
+    background:var(--panel);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    font-size:15px;
+    padding:11px 14px;
+    border-radius:2px;
+    outline:none;
+  }
+  #textinput:focus{ border-color:var(--cyan-dim); }
+  #textinput::placeholder{ color:var(--muted); }
+
+  .iconbtn{
+    width:42px;height:42px;
+    flex-shrink:0;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--cyan);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .iconbtn:hover{ border-color:var(--cyan-dim); box-shadow:0 0 10px var(--cyan-glow); }
+  .iconbtn:active{ transform:scale(.94); }
+  .iconbtn.active{ color:var(--amber); border-color:var(--amber); box-shadow:0 0 10px rgba(255,180,84,0.35); }
+  .iconbtn:disabled{ opacity:.3; cursor:not-allowed; }
+  .iconbtn svg{ width:18px;height:18px; }
+
+  #voicenote{
+    font-size:10px;
+    color:var(--muted);
+    text-align:center;
+    padding:0 20px 8px;
+    letter-spacing:.5px;
+  }
+
+  /* ---- Sidebar (session list) ---- */
+  #sidebar-overlay{
+    position:fixed; inset:0;
+    background:rgba(0,0,0,0.55);
+    z-index:40;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease;
+  }
+  #sidebar-overlay.open{ opacity:1; pointer-events:auto; }
+
+  #sidebar{
+    position:fixed; top:0; bottom:0; left:0;
+    width:80%; max-width:300px;
+    background:var(--bg2);
+    border-right:1px solid var(--line);
+    z-index:41;
+    transform:translateX(-105%);
+    transition:transform .25s ease;
+    display:flex; flex-direction:column;
+    padding:18px 14px;
+  }
+  #sidebar.open{ transform:translateX(0); }
+
+  #sidebar-head{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:14px;
+  }
+  #sidebar-head span{
+    font-family:'Orbitron',sans-serif;
+    font-size:11px;
+    letter-spacing:3px;
+    color:var(--muted);
+    text-transform:uppercase;
+  }
+  #sidebar-close{
+    background:none; border:none; color:var(--muted);
+    font-size:18px; cursor:pointer; line-height:1;
+  }
+  #sidebar-close:hover{ color:var(--cyan); }
+
+  #new-session-btn{
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    width:100%;
+    padding:10px;
+    margin-bottom:16px;
+    border-radius:2px;
+    border:1px solid var(--cyan-dim);
+    background:rgba(78,225,242,0.06);
+    color:var(--cyan);
+    font-family:'Rajdhani',sans-serif;
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:.5px;
+    cursor:pointer;
+    transition:.15s;
+  }
+  #new-session-btn:hover{ box-shadow:0 0 10px var(--cyan-glow); }
+
+  #session-list{
+    flex:1;
+    overflow-y:auto;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  #session-list::-webkit-scrollbar{ width:4px; }
+  #session-list::-webkit-scrollbar-thumb{ background:var(--cyan-dim); border-radius:2px; }
+
+  .session-item{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 10px;
+    border-radius:2px;
+    border-left:2px solid transparent;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .session-item:hover{ background:rgba(78,225,242,0.05); }
+  .session-item.active{ border-left-color:var(--cyan); background:rgba(78,225,242,0.08); }
+  .session-item .info{ min-width:0; flex:1; }
+  .session-item .title{
+    font-size:14px; color:var(--text);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .session-item.active .title{ color:var(--cyan); }
+  .session-item .time{
+    font-size:10px; color:var(--muted); margin-top:2px;
+  }
+  .session-item .del{
+    flex-shrink:0;
+    color:var(--muted);
+    background:none; border:none;
+    font-size:16px; cursor:pointer;
+    padding:2px 6px;
+  }
+  .session-item .del:hover{ color:#ff6b6b; }
+
+  #quickbtns{
+    display:flex;
+    gap:8px;
+    padding:0 20px 10px;
+    overflow-x:auto;
+    flex-shrink:0;
+  }
+  #quickbtns::-webkit-scrollbar{ display:none; }
+  .quickbtn{
+    flex-shrink:0;
+    white-space:nowrap;
+    font-family:'Rajdhani',sans-serif;
+    font-size:12px;
+    letter-spacing:.5px;
+    padding:6px 12px;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--cyan-dim);
+    cursor:pointer;
+    transition:.15s;
+  }
+  .quickbtn:hover{ color:var(--cyan); border-color:var(--cyan-dim); box-shadow:0 0 8px var(--cyan-glow); }
+</style>
+</head>
+<body>
+<div id="sidebar-overlay"></div>
+<div id="sidebar">
+  <div id="sidebar-head">
+    <span>Яриануудын жагсаалт</span>
+    <button id="sidebar-close">✕</button>
+  </div>
+  <button id="new-session-btn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Шинэ яриа
+  </button>
+  <div id="session-list"></div>
+</div>
+
+<div id="app">
+  <header>
+    <button id="menubtn" title="Яриануудын жагсаалт">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <h1>J·A·R·V·I·S</h1>
+    <div class="sub">Хиймэл оюун ухаант туслах</div>
+  </header>
+
+  <div id="core-wrap">
+    <div id="core">
+      <div class="spinner"></div>
+      <div class="spinner2"></div>
+      <div class="ring ring1"></div>
+      <div class="ring ring2"></div>
+      <div class="ring ring3"></div>
+      <div class="center"></div>
+      <div id="status-label">Бэлэн</div>
+    </div>
+  </div>
+
+  <div id="log"></div>
+
+  <div id="voicenote"></div>
+  <div id="quickbtns">
+    <button class="quickbtn" data-cmd="Одоо хэдэн цаг болж байна?">Цаг хэд бэ</button>
+    <button class="quickbtn" data-cmd="Өнөөдрийн товч тойм өг">Товч тойм</button>
+    <button class="quickbtn" data-cmd="Нэг сонирхолтой баримт хэлээч">Сонирхолтой баримт</button>
+    <button class="quickbtn" data-cmd="Надад урам зориг өг">Урам зориг</button>
+  </div>
+  <div id="inputbar">
+    <button class="iconbtn" id="micbtn" title="Дуугаар ярих">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+    </button>
+    <input id="textinput" type="text" placeholder="Тушаал өгнө үү..." autocomplete="off">
+    <button class="iconbtn" id="sendbtn" title="Илгээх">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const log = document.getElementById('log');
+const textinput = document.getElementById('textinput');
+const sendbtn = document.getElementById('sendbtn');
+const micbtn = document.getElementById('micbtn');
+const core = document.getElementById('core');
+const statusLabel = document.getElementById('status-label');
+const voicenote = document.getElementById('voicenote');
+
+let history = [];
+let speechEnabled = true;
+let currentSessionId = null;
+let sessionIndex = []; // [{id, title, updatedAt}], newest first
+
+const INDEX_KEY = 'jarvis:session-index';
+const CURRENT_KEY = 'jarvis:current-session';
+const LEGACY_KEY = 'jarvis:chat-history'; // old single-thread storage, migrated on first load
+function sessionKey(id){ return 'jarvis:session:' + id; }
+
+function genId(){
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function formatTime(ts){
+  const d = new Date(ts);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  if(sameDay) return d.toLocaleTimeString('mn-MN', {hour:'2-digit', minute:'2-digit'});
+  return d.toLocaleDateString('mn-MN', {month:'numeric', day:'numeric'});
+}
+
+async function saveIndex(){
+  try{ await window.storage.set(INDEX_KEY, JSON.stringify(sessionIndex), false); }
+  catch(e){ /* ignore */ }
+}
+
+async function saveSessionMessages(id, msgs){
+  try{ await window.storage.set(sessionKey(id), JSON.stringify(msgs), false); }
+  catch(e){ /* ignore */ }
+}
+
+async function saveCurrentPointer(id){
+  try{ await window.storage.set(CURRENT_KEY, id, false); }
+  catch(e){ /* ignore */ }
+}
+
+function renderSidebar(){
+  const list = document.getElementById('session-list');
+  list.innerHTML = '';
+  sessionIndex.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'session-item' + (s.id === currentSessionId ? ' active' : '');
+    row.innerHTML =
+      '<div class="info"><div class="title"></div><div class="time"></div></div>' +
+      '<button class="del" title="Устгах">×</button>';
+    row.querySelector('.title').textContent = s.title || 'Шинэ яриа';
+    row.querySelector('.time').textContent = formatTime(s.updatedAt);
+    row.addEventListener('click', (e) => {
+      if(e.target.closest('.del')) return;
+      switchSession(s.id);
+    });
+    row.querySelector('.del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSession(s.id);
+    });
+    list.appendChild(row);
+  });
+}
+
+async function switchSession(id){
+  if(id === currentSessionId){ closeSidebar(); return; }
+  currentSessionId = id;
+  await saveCurrentPointer(id);
+  log.innerHTML = '';
+  try{
+    const result = await window.storage.get(sessionKey(id), false);
+    history = (result && result.value) ? JSON.parse(result.value) : [];
+  }catch(e){ history = []; }
+  if(history.length){
+    history.forEach(m => addMessage(m.role === 'user' ? 'user' : 'jarvis', m.content));
+  } else {
+    addMessage('jarvis', 'Сайн байна уу. Би J.A.R.V.I.S. Танд юугаар туслах вэ?');
+  }
+  renderSidebar();
+  closeSidebar();
+}
+
+async function createNewSession(){
+  const id = genId();
+  const entry = {id, title:'Шинэ яриа', updatedAt: Date.now()};
+  sessionIndex.unshift(entry);
+  currentSessionId = id;
+  history = [];
+  log.innerHTML = '';
+  addMessage('jarvis', 'Сайн байна уу. Би J.A.R.V.I.S. Танд юугаар туслах вэ?');
+  await saveIndex();
+  await saveCurrentPointer(id);
+  await saveSessionMessages(id, history);
+  renderSidebar();
+  closeSidebar();
+}
+
+async function deleteSession(id){
+  sessionIndex = sessionIndex.filter(s => s.id !== id);
+  try{ await window.storage.delete(sessionKey(id), false); }catch(e){}
+  await saveIndex();
+  if(id === currentSessionId){
+    if(sessionIndex.length){
+      await switchSession(sessionIndex[0].id);
+    } else {
+      await createNewSession();
+    }
+  } else {
+    renderSidebar();
+  }
+}
+
+// update the sidebar entry (title/timestamp) for the current session after an exchange
+async function touchCurrentSession(firstUserLine){
+  const entry = sessionIndex.find(s => s.id === currentSessionId);
+  if(!entry) return;
+  if(entry.title === 'Шинэ яриа' && firstUserLine){
+    entry.title = firstUserLine.length > 28 ? firstUserLine.slice(0,28) + '…' : firstUserLine;
+  }
+  entry.updatedAt = Date.now();
+  sessionIndex = [entry, ...sessionIndex.filter(s => s.id !== currentSessionId)];
+  await saveIndex();
+  renderSidebar();
+}
+
+async function saveHistory(){
+  await saveSessionMessages(currentSessionId, history);
+  const firstUser = history.find(m => m.role === 'user');
+  await touchCurrentSession(firstUser ? firstUser.content : null);
+}
+
+async function initSessions(){
+  try{
+    const idxResult = await window.storage.get(INDEX_KEY, false);
+    if(idxResult && idxResult.value){
+      sessionIndex = JSON.parse(idxResult.value);
+    }
+  }catch(e){ /* no index yet */ }
+
+  // migrate legacy single-thread history into a session, once
+  if(!sessionIndex.length){
+    try{
+      const legacy = await window.storage.get(LEGACY_KEY, false);
+      if(legacy && legacy.value){
+        const msgs = JSON.parse(legacy.value);
+        if(Array.isArray(msgs) && msgs.length){
+          const id = genId();
+          sessionIndex = [{id, title: (msgs[0].content||'').slice(0,28), updatedAt: Date.now()}];
+          await saveSessionMessages(id, msgs);
+          await saveIndex();
+        }
+      }
+    }catch(e){ /* nothing to migrate */ }
+  }
+
+  let pointerId = null;
+  try{
+    const ptr = await window.storage.get(CURRENT_KEY, false);
+    if(ptr && ptr.value) pointerId = ptr.value;
+  }catch(e){ /* no pointer yet */ }
+
+  if(sessionIndex.length){
+    currentSessionId = (pointerId && sessionIndex.find(s => s.id === pointerId)) ? pointerId : sessionIndex[0].id;
+    try{
+      const result = await window.storage.get(sessionKey(currentSessionId), false);
+      history = (result && result.value) ? JSON.parse(result.value) : [];
+    }catch(e){ history = []; }
+    if(history.length){
+      history.forEach(m => addMessage(m.role === 'user' ? 'user' : 'jarvis', m.content));
+    } else {
+      addMessage('jarvis', 'Сайн байна уу. Би J.A.R.V.I.S. Танд юугаар туслах вэ?');
+    }
+    renderSidebar();
+  } else {
+    await createNewSession();
+  }
+}
+
+/* ---- Sidebar open/close ---- */
+const sidebar = document.getElementById('sidebar');
+const sidebarOverlay = document.getElementById('sidebar-overlay');
+function openSidebar(){ sidebar.classList.add('open'); sidebarOverlay.classList.add('open'); }
+function closeSidebar(){ sidebar.classList.remove('open'); sidebarOverlay.classList.remove('open'); }
+document.getElementById('menubtn').addEventListener('click', openSidebar);
+document.getElementById('sidebar-close').addEventListener('click', closeSidebar);
+sidebarOverlay.addEventListener('click', closeSidebar);
+document.getElementById('new-session-btn').addEventListener('click', createNewSession);
+
+document.querySelectorAll('.quickbtn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const cmd = btn.getAttribute('data-cmd');
+    addMessage('user', cmd);
+    callJarvis(cmd);
+  });
+});
+
+function setState(state){
+  core.className = state;
+  const labels = {idle:'Бэлэн', listening:'Сонсож байна', thinking:'Боловсруулж байна', speaking:'Ярьж байна'};
+  statusLabel.textContent = labels[state] || 'Бэлэн';
+}
+
+function addMessage(role, text){
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'jarvis');
+  div.innerHTML = '<span class="tag">' + (role === 'user' ? 'ТА' : 'JARVIS') + '</span><span class="body"></span>';
+  div.querySelector('.body').textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function addTyping(){
+  const div = document.createElement('div');
+  div.className = 'msg jarvis';
+  div.id = 'typing-indicator';
+  div.innerHTML = '<span class="tag">JARVIS</span><div class="typing"><span></span><span></span><span></span></div>';
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+function removeTyping(){
+  const t = document.getElementById('typing-indicator');
+  if(t) t.remove();
+}
+
+async function callJarvis(userText){
+  history.push({role:'user', content: userText});
+  setState('thinking');
+  addTyping();
+
+  const systemPrompt = "Чи бол Тони Старкийн J.A.R.V.I.S. хиймэл оюун ухаант систем. Чи маш эелдэг, оновчтой, бага зэрэг хошин шогтой, хүндэтгэлтэй өнгө аястай ярьдаг. Хэрэглэгчийг 'эрхэм ээ' эсвэл нэрээр нь дуудахгүй бол энгийнээр ярь. Хариултаа зөвхөн монгол хэлээр, товч бөгөөд тодорхой өг. Хэт урт тайлбар хэрэггүй бол 2-4 өгүүлбэрт багтаа.";
+
+  const requestBody = {
+    model: "claude-sonnet-4-6",
+    max_tokens: 1000,
+    system: systemPrompt,
+    messages: history
+  };
+
+  let rawTextForDebug = '';
+
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody)
+    });
+
+    // read as text first so we can show the real payload if json parsing fails
+    const rawText = await response.text();
+    rawTextForDebug = rawText.slice(0, 300);
+
+    let data;
+    try{
+      data = JSON.parse(rawText);
+    }catch(parseErr){
+      removeTyping();
+      history.pop();
+      addMessage('jarvis', 'Алдаа (HTTP ' + response.status + '), JSON биш хариу ирлээ: ' + rawTextForDebug);
+      setState('idle');
+      return;
+    }
+
+    removeTyping();
+
+    if(!response.ok){
+      const apiErrMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + response.status);
+      history.pop();
+      addMessage('jarvis', 'Алдаа гарлаа (' + response.status + '): ' + apiErrMsg);
+      setState('idle');
+      return;
+    }
+
+    if(!data || !Array.isArray(data.content)){
+      history.pop();
+      addMessage('jarvis', 'Хүлээгдээгүй хариуны бүтэц: ' + JSON.stringify(data).slice(0,300));
+      setState('idle');
+      return;
+    }
+
+    let replyText = data.content.map(b => b.type === 'text' ? b.text : '').join('\n').trim();
+    if(!replyText) replyText = "Уучлаарай, хариу боловсруулахад асуудал гарлаа.";
+    history.push({role:'assistant', content: replyText});
+    addMessage('jarvis', replyText);
+    saveHistory();
+    speak(replyText);
+  }catch(err){
+    removeTyping();
+    history.pop();
+    addMessage('jarvis', 'Сервертэй холбогдоход алдаа гарлаа: ' + (err && err.message ? err.message : 'үл мэдэгдэх шалтгаан') + (rawTextForDebug ? (' | raw: ' + rawTextForDebug) : ''));
+    setState('idle');
+  }
+}
+
+function handleSend(){
+  const val = textinput.value.trim();
+  if(!val) return;
+  addMessage('user', val);
+  textinput.value = '';
+  callJarvis(val);
+}
+
+sendbtn.addEventListener('click', handleSend);
+textinput.addEventListener('keydown', e => { if(e.key === 'Enter') handleSend(); });
+
+/* ---- Speech synthesis (text -> voice) ---- */
+function pickBestVoice(voices){
+  // 1) exact Mongolian voice, if the browser/OS has one installed
+  let v = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('mn'));
+  if(v) return {voice: v, quality: 'native'};
+
+  // 2) no Mongolian voice exists almost anywhere yet - fall back to a
+  // voice whose phonetics land closer to Mongolian Cyrillic than default English
+  const fallbackOrder = ['ru-RU', 'ru', 'tr-TR', 'kk-KZ'];
+  for(const lang of fallbackOrder){
+    v = voices.find(vv => vv.lang && vv.lang.toLowerCase().startsWith(lang.toLowerCase()));
+    if(v) return {voice: v, quality: 'approx'};
+  }
+  return {voice: null, quality: 'none'};
+}
+
+function speak(text){
+  if(!('speechSynthesis' in window)){ setState('idle'); return; }
+  setState('speaking');
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'mn-MN';
+  utter.rate = 0.95;
+
+  const voices = speechSynthesis.getVoices();
+  const {voice, quality} = pickBestVoice(voices);
+
+  if(voice){
+    utter.voice = voice;
+    if(quality === 'native'){
+      voicenote.textContent = '';
+    } else {
+      voicenote.textContent = 'Монгол дуу хоолой олдоогүй тул ойролцоо аялгаар (' + voice.lang + ') уншиж байна.';
+    }
+  } else {
+    voicenote.textContent = 'Анхаар: энэ төхөөрөмж дээр монгол хэлний дуу хоолой суулгагдаагүй байна. Систем тохиргоо → Хэл яриа хэсэгт нэмж болно.';
+  }
+
+  utter.onend = () => setState('idle');
+  utter.onerror = () => setState('idle');
+  speechSynthesis.speak(utter);
+}
+
+/* ---- Speech recognition (voice -> text) ---- */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null;
+let listening = false;
+
+if(SpeechRecognition){
+  recognizer = new SpeechRecognition();
+  recognizer.lang = 'mn-MN';
+  recognizer.interimResults = false;
+  recognizer.maxAlternatives = 1;
+
+  recognizer.onstart = () => { listening = true; micbtn.classList.add('active'); setState('listening'); };
+  recognizer.onend = () => { listening = false; micbtn.classList.remove('active'); if(core.className === 'listening') setState('idle'); };
+  recognizer.onerror = (e) => {
+    listening = false;
+    micbtn.classList.remove('active');
+    setState('idle');
+    if(e.error === 'language-not-supported' || e.error === 'not-allowed'){
+      voicenote.textContent = 'Дуу хоолойн танилт монгол хэлээр энэ хөтөчид ажиллахгүй байж магадгүй.';
+    }
+  };
+  recognizer.onresult = (event) => {
+    const said = event.results[0][0].transcript;
+    addMessage('user', said);
+    callJarvis(said);
+  };
+
+  micbtn.addEventListener('click', () => {
+    if(listening){ recognizer.stop(); return; }
+    try{ recognizer.start(); }
+    catch(err){ voicenote.textContent = 'Микрофон эхлүүлэхэд алдаа гарлаа.'; }
+  });
+} else {
+  micbtn.disabled = true;
+  micbtn.title = 'Энэ хөтөч дуу хоолойн танилтыг дэмждэггүй';
+  voicenote.textContent = 'Таны хөтөч дуу хоолойн оролтыг дэмждэггүй тул зөвхөн бичвэрээр ярих боломжтой.';
+}
+
+// warm up voices list (some browsers load async)
+if('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = () => { speechSynthesis.getVoices(); };
+}
+
+// on load: restore session list + last-open session, or create the first one
+initSessions();
+</script>
+</body>
+</html>
